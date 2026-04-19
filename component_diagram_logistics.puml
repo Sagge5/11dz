@@ -1,0 +1,136 @@
+@startuml Logistics Component Diagram
+title Диаграмма компонентов — Система логистики и доставки товаров
+
+skinparam componentStyle rectangle
+skinparam componentBackgroundColor #EEF3FF
+skinparam componentBorderColor #4A6FA5
+skinparam componentFontSize 13
+skinparam interfaceFontSize 11
+skinparam arrowColor #333333
+skinparam nodeBackgroundColor #F0FFF0
+skinparam nodeBorderColor #2E8B57
+skinparam databaseBackgroundColor #FFF8DC
+skinparam databaseBorderColor #DAA520
+skinparam cloudBackgroundColor #FFE4E1
+skinparam cloudBorderColor #CD5C5C
+
+' ─── Frontend ────────────────────────────────────────────────────────
+package "Frontend" #EEF3FF {
+    [Веб-приложение\n(клиенты)] as WebApp
+    [Мобильное приложение\n(курьеры)] as MobileApp
+}
+
+' ─── Backend ─────────────────────────────────────────────────────────
+package "Backend" #E8FFE8 {
+    [API Gateway\n(REST / WebSocket)] as APIGateway
+    [Модуль управления\nзаказами] as OrderService
+    [Модуль управления\nскладом] as WarehouseService
+    [Модуль оптимизации\nмаршрутов] as RouteService
+    [Модуль интеграции\nс курьерами] as CourierIntegration
+    [Система уведомлений] as NotificationService
+    [Система аналитики] as AnalyticsService
+    [Модуль мониторинга\nи логирования] as MonitoringService
+    [Модуль управления\nвозвратами] as ReturnService
+}
+
+' ─── База данных ─────────────────────────────────────────────────────
+database "База данных\n(PostgreSQL)" as DB {
+    [Заказы]
+    [Клиенты]
+    [Товары]
+    [Маршруты]
+    [Курьеры]
+}
+
+' ─── Внешние системы ─────────────────────────────────────────────────
+cloud "Внешние системы" #FFE4E1 {
+    [Курьерская служба\n(DHL / СДЭК)] as CourierAPI
+    [Платёжная система\n(Stripe / Kaspi)] as PaymentAPI
+    [Картографический\nсервис (Google Maps)] as MapsAPI
+    [SMS / Email\nпровайдер] as NotifAPI
+}
+
+' ─── Интерфейсы ──────────────────────────────────────────────────────
+interface "REST API" as REST
+interface "WebSocket" as WS
+interface "SQL (JDBC)" as SQL
+interface "Courier API\n(REST)" as CAPI
+interface "Maps API\n(gRPC)" as MAPI
+interface "Payment API\n(REST)" as PAPI
+interface "Webhook" as WH
+interface "SMTP / SMS\nGateway" as SMTP
+interface "Report API" as RAPI
+interface "Inventory API" as IAPI
+interface "Monitoring API" as MONAPI
+
+' ─── Связи Frontend → Backend ────────────────────────────────────────
+WebApp --> REST : использует
+MobileApp --> REST : использует
+MobileApp --> WS : статус доставки
+REST -- APIGateway
+WS -- APIGateway
+
+' ─── API Gateway → Сервисы ───────────────────────────────────────────
+APIGateway --> OrderService : маршрутизирует
+APIGateway --> WarehouseService : маршрутизирует
+APIGateway --> ReturnService : маршрутизирует
+APIGateway --> AnalyticsService
+
+' ─── Сервисы → БД ────────────────────────────────────────────────────
+OrderService --> SQL
+WarehouseService --> SQL
+ReturnService --> SQL
+AnalyticsService --> SQL
+SQL -- DB
+
+' ─── Оптимизация маршрутов ───────────────────────────────────────────
+RouteService --> MAPI
+MAPI -- MapsAPI
+OrderService --> RouteService : запрашивает маршрут
+
+' ─── Интеграция с курьерами ──────────────────────────────────────────
+CourierIntegration --> CAPI
+CourierIntegration --> WH
+CAPI -- CourierAPI
+WH -- CourierAPI
+OrderService --> CourierIntegration : назначает курьера
+
+' ─── Уведомления ─────────────────────────────────────────────────────
+OrderService --> NotificationService : триггер
+CourierIntegration --> NotificationService : триггер
+NotificationService --> SMTP
+SMTP -- NotifAPI
+
+' ─── Управление складом ──────────────────────────────────────────────
+WarehouseService --> IAPI
+IAPI -- WarehouseService
+
+' ─── Аналитика ───────────────────────────────────────────────────────
+AnalyticsService --> RAPI
+RAPI -- AnalyticsService
+
+' ─── Мониторинг ──────────────────────────────────────────────────────
+MonitoringService --> MONAPI
+MONAPI -- MonitoringService
+OrderService ..> MonitoringService : логи
+WarehouseService ..> MonitoringService : логи
+CourierIntegration ..> MonitoringService : логи
+
+' ─── Платежи ─────────────────────────────────────────────────────────
+OrderService --> PAPI
+PAPI -- PaymentAPI
+
+note bottom of RouteService
+  Алгоритм Дейкстры / A*
+  для оптимального маршрута
+  с учётом трафика.
+end note
+
+note right of MonitoringService
+  Healthcheck + Alerting.
+  Поддержка горизонтального
+  масштабирования через
+  микросервисную архитектуру.
+end note
+
+@enduml
